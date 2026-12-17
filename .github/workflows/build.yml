@@ -1,0 +1,36 @@
+name: Build ULTRON PRO
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Main zip + feature zips jodo
+        run: |
+          set -e
+          mkdir project
+          apply() {
+            echo "Lag raha hai: $1"
+            t=$(mktemp -d)
+            unzip -q "$1" -d "$t"
+            # zip ke andar extra folder ho to use hata do
+            while [ ! -d "$t/app" ] && [ "$(ls -A "$t" | wc -l)" = 1 ] && [ -d "$t/$(ls -A "$t")" ]; do
+              t="$t/$(ls -A "$t")"
+            done
+            cp -a "$t/." project/
+          }
+          apply ULTRON_PRO.zip
+          if [ -d updates ]; then
+            find updates -maxdepth 1 -name '*.zip' | sort -V | while read -r z; do apply "$z"; done
+          fi
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - run: gradle -p project :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ULTRON_PRO-apk
+          path: project/app/build/outputs/apk/debug/*.apk
